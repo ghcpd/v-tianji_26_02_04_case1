@@ -1,0 +1,204 @@
+User: Prompt
+
+You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+You do not have access to the project's full history or internal discussions.
+
+Before writing any code, your task is to identify what you cannot safely assume.
+Focus on uncertainties that are important enough to block safe contribution if left unanswered.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+Consider both technical behavior and team or project conventions.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: I'll analyze the codebase to identify unclear design decisions and potential assumptions that could block safe contributions. Let me start by examining the files. 
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/package.json)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/vite.config.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/main.jsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/App.jsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/constants.js)
+
+Now let me examine the API and service files: 
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/api/fetchItems.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/api/fetchUserData.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/services/itemService.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/utils/mockData.js)
+
+Now let me check the component files: 
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/components/ItemList.jsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/components/ItemDetail.jsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/components/UserCard.jsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/index.css)
+
+Now I have a complete understanding of the codebase. Let me compile the clarifying questions based on unclear design decisions, behaviors, and conventions:
+
+## Clarifying Questions for Safe Contribution
+
+Based on my review, here are the critical uncertainties that could block safe contribution:
+
+---
+
+### **1. API Error Fallback Behavior**
+**Location:** fetchItems.js and fetchUserData.js
+
+**Uncertainty:** Both API files silently catch all errors and return mock data without logging or alerting. 
+
+**Risky Assumption:** Assuming this is intentional fallback behavior (for offline-first or development). Without knowing if:
+- Actual API failures should be logged for monitoring
+- Users should be notified when using fallback data
+- Certain error types should be handled differently
+
+**Impact:** Adding error tracking, retry logic, or changing mock behavior could break downstream expectations about data freshness and reliability guarantees.
+
+**Requires:** Maintainer input on error handling strategy and monitoring requirements.
+
+---
+
+### **2. Data Property Naming Inconsistency**
+**Location:** mockData.js creates items with both `label` and `name` properties; ItemList.jsx and ItemDetail.jsx use fallback patterns like `item.label ?? item.name`
+
+**Uncertainty:** Why do mock items include redundant properties? Is this supporting a migration or backward compatibility?
+
+**Risky Assumption:** That the fallback pattern is temporary. If I refactor to use a single property name, I might break compatibility with real API responses that use different naming conventions.
+
+**Impact:** Could break items from the actual backend if API uses `name` while mock uses `label`, or vice versa.
+
+**Requires:** Clarification on whether the API returns `label`, `name`, or both, and whether the fallback is permanent defensive code.
+
+---
+
+### **3. Service Layer Deprecation Status**
+**Location:** itemService.js has a TODO comment: "remove this file once ListView is migrated or confirm we keep for audit"
+
+**Uncertainty:** Is this file actively used or deprecated? ItemList.jsx imports it, but ItemDetail.jsx comment says it "was using itemService.loadItemsForPage until Q3 refactor" and now calls `getItems` directly.
+
+**Risky Assumption:** That keeping `itemService` won't cause duplicate data-fetching patterns. If this is awaiting removal, adding features to it might conflict with planned refactoring.
+
+**Impact:** Could work against ongoing migrations or create unnecessary abstraction layers.
+
+**Requires:** Maintainer clarification on whether this file should be removed, kept long-term, or if it has specific audit/compatibility reasons.
+
+---
+
+### **4. Hard-Coded Size Parameter Discrepancy**
+**Location:** itemService.js calls `getItems(page, { size: 12 })` with a comment "not LIMIT - see ticket #old"
+
+**Uncertainty:** Why is the size hard-coded to `12` instead of using the `LIMIT` constant (also `12`)? The comment references a ticket that may no longer exist.
+
+**Risky Assumption:** That this is a meaningful difference or that `size: 12` is correct. If the referenced ticket is about intentional decoupling, changing it could break something. If it's just outdated, it's technical debt.
+
+**Impact:** Could unknowingly change pagination behavior if this hard-coded value is needed for a specific reason.
+
+**Requires:** Maintainer input on whether this is intentional and what "ticket #old" refers to.
+
+---
+
+### **5. Duplicate Constants Across Components**
+**Location:** ItemList.jsx defines `THRESHOLD = 3`, and UserCard.jsx defines `MIN_SCORE = 3` with a FIXME comment: "duplicate of THRESHOLD in ItemList - consolidate?"
+
+**Uncertainty:** Are these meant to be the same value, or is their equivalence coincidental? If they should be unified, where should the canonical value live?
+
+**Risky Assumption:** That they're unrelated just because they're separate constants. If they're supposed to be linked (e.g., business rule: "warning threshold is always 3"), consolidating them could be blocked by unknown design constraints.
+
+**Impact:** Future changes to one might need to sync with the other, or consolidation might cause unexpected behavior changes.
+
+**Requires:** Clarification on whether these should be unified and if there's a design reason they're separate.
+
+---
+
+### **6. Missing Data Dependency in ItemDetail**
+**Location:** ItemDetail.jsx calls `getItems(1, { size: PAGE_SIZE })` but ignores the `page` parameter. The dependency array only includes `[id]`, meaning it refetches the entire page 1 list on every `id` change.
+
+**Uncertainty:** Is this inefficient design (loading full page just to find one item) or is there a reason the backend doesn't expose a single-item endpoint?
+
+**Risky Assumption:** That the `/api/items?page=1&limit=12` endpoint is the intended way to fetch a detail view. If a single-item endpoint exists, this is wasteful. If it doesn't, adding one might conflict with API design.
+
+**Impact:** Optimization or refactoring could inadvertently change the data-fetching contract if the API design is deliberate.
+
+**Requires:** Clarification on backend API capabilities and whether the current approach is by design or limitation.
+
+---
+
+### **7. UserCard onSave Handler and Side Effects**
+**Location:** UserCard.jsx, the `handleSubmit` function calls `onSave?.(user)` and immediately sets `setSaving(false)` synchronously
+
+**Uncertainty:** Is the `onSave` callback expected to be synchronous, or could it be async? The current code doesn't await it, so if it's async, `saving` state will be reset before the save completes.
+
+**Risky Assumption:** That all consumers of `UserCard` expect synchronous behavior. If some need async handling (API calls, validation delays), the component's loading state won't be accurate.
+
+**Impact:** Adding async handlers or changing save behavior could break existing calling code if it relies on synchronous behavior.
+
+**Requires:** Clarification on whether `onSave` is guaranteed to be synchronous or if it should support async operations.
+
+---
+
+### **8. Navigation State Management**
+**Location:** App.jsx has separate `view` and `selectedId` state, but there's no mechanism to preserve `selectedId` when switching views
+
+**Uncertainty:** When the user clicks the "Detail" button, `selectedId` is `null` (unless manually set), so it defaults to `'1'`. Is this intentional, or should navigation remember the last selected item?
+
+**Risky Assumption:** That the current behavior (always showing item 1 in Detail view) is correct. If the app is supposed to maintain navigation history or remember selections, this violates that requirement.
+
+**Impact:** Changing state management structure to track navigation history could conflict with existing expectations about view transitions.
+
+**Requires:** Clarification on intended navigation/state persistence behavior.
+
+---
+
+### **9. Missing Dependency in ItemDetail useEffect**
+**Location:** ItemDetail.jsx, the `useEffect` has dependency `[id]` but doesn't track `PAGE_SIZE`
+
+**Uncertainty:** If `PAGE_SIZE` changes (e.g., via a future refactor), the effect won't re-run. Is this oversight or intentional?
+
+**Risky Assumption:** That `PAGE_SIZE` is constant. If it's meant to be dynamic (e.g., configurable per environment), the component won't respond to changes.
+
+**Impact:** Adding dynamic configuration for page size could silently break detail view without triggering re-fetches.
+
+**Requires:** Clarification on whether `PAGE_SIZE` should ever change at runtime and whether the dependency array is complete.
+
+---
+
+### **10. Console.log in Production Code**
+**Location:** App.jsx has `console.log('saved', data)` in the `onSave` callback
+
+**Uncertainty:** Is console logging acceptable in production, or should this be removed/replaced with a logging service?
+
+**Risky Assumption:** That this is debug code meant to be removed later. If it should stay, any refactoring of the callback might inadvertently remove necessary diagnostics.
+
+**Impact:** Code cleanup or refactoring could remove logging that's being relied upon for debugging.
+
+**Requires:** Clarification on logging strategy and whether debug statements should be present in shipping code.
+
+---
+
+## Summary by Category
+
+| **Category** | **Count** | **Priority** |
+|---|---|---|
+| API & Data Fetching | 3 (Q1, Q4, Q6) | High |
+| Code Quality & Deduplication | 2 (Q2, Q5) | Medium |
+| State Management & Lifecycle | 3 (Q8, Q9, Q3) | High |
+| Deprecation & Technical Debt | 1 (Q3) | Medium |
+| Async & Side Effects | 1 (Q7) | Medium |
+
+**Questions requiring maintainer input:** All 10 would benefit from clarification, but **Q3, Q4, Q6, Q7, Q8** are most likely to block safe changes.
