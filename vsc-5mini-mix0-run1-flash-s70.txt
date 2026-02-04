@@ -1,0 +1,140 @@
+User: Prompt
+
+You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+You do not have access to the project's full history or internal discussions.
+
+Before writing any code, your task is to identify what you cannot safely assume.
+Focus on uncertainties that are important enough to block safe contribution if left unanswered.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+Consider both technical behavior and team or project conventions.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: GitHub Copilot here. Below are focused clarifying questions I’d ask before contributing — each points to the concrete uncertainty, explains the risky assumption, and says who should answer it. 💡
+
+## High-level project / contribution questions
+1. Scope of acceptable changes
+   - Uncertainty: No CONTRIBUTING.md or guidelines in repo root (project structure).
+   - Risky assumption: Making stylistic or API changes (naming, directory layout, refactors) without knowing what's permitted could break team workflows or CI expectations.
+   - Who answers: Maintainers.
+
+2. Release / versioning policy
+   - Uncertainty: No notes about semantic versioning, breaking changes, or release cadence.
+   - Risky assumption: Introducing non-backward-compatible changes might violate release expectations.
+   - Who answers: Maintainers.
+
+## Code style, linting, and formatting
+3. Formatting & lint rules
+   - Uncertainty: No .eslintrc/.prettierrc visible in workspace listing.
+   - Risky assumption: Applying formatting or lint fixes may conflict with repo conventions or pre-commit hooks.
+   - Who answers: Maintainers (or check CI config if present).
+
+4. Type system & Prop expectations
+   - Uncertainty: Components in components (e.g., `ItemList.jsx`, `ItemDetail.jsx`, `UserCard.jsx`) lack explicit PropTypes/TS types.
+   - Risky assumption: Changing component inputs or default behavior could break consumers expecting particular shapes.
+   - Who answers: Maintainers (or search for implicit contracts in repo/tests).
+
+## Behavior of UI components
+5. Data loading and error handling semantics
+   - Uncertainty: `api/fetchItems.js`, `api/fetchUserData.js`, and `services/itemService.js` — how retries, errors, and loading states should behave are not documented.
+   - Risky assumption: Changing retry/backoff, error bubbling, or fallback UI could break UX or integration tests.
+   - Who answers: Maintainers or product owner.
+
+6. Caching and stale data policy
+   - Uncertainty: No mention if responses are cached (client-side service, localStorage), and how fresh data must be.
+   - Risky assumption: Adding aggressive caching could show stale content; removing caching might create excessive requests.
+   - Who answers: Maintainers / backend team.
+
+7. Expected shape of API responses
+   - Uncertainty: `utils/mockData.js` exists but production response contract is unclear.
+   - Risky assumption: Relying on mock shapes when real API differs will introduce subtle runtime bugs.
+   - Who answers: Maintainers or backend API docs.
+
+8. Paging, sorting, and filtering rules
+   - Uncertainty: `ItemList.jsx` probably displays collections but no clear contract for server-side vs client-side filtering/pagination.
+   - Risky assumption: Implementing client-side pagination or altering parameters could mismatch backend expectations.
+   - Who answers: Maintainers / API owners.
+
+## Tests, CI, and quality gates
+9. Test coverage expectations
+   - Uncertainty: No tests shown in workspace root; unclear which areas must be covered by new PRs.
+   - Risky assumption: Submitting PRs without tests may be rejected; conversely adding tests may change CI behavior.
+   - Who answers: Maintainers.
+
+10. CI pipeline requirements
+   - Uncertainty: No visible GitHub Actions / Azure DevOps config in root listing.
+   - Risky assumption: Not running required linters, build steps, or failing to include certain files will block merges.
+   - Who answers: Maintainers / DevOps.
+
+## Runtime and environment specifics
+11. Browser & Node target support
+   - Uncertainty: No browserslist or supported environment notes; Vite used (vite.config.js) but targeting details missing.
+   - Risky assumption: Using modern features/polyfills might break supported older browsers.
+   - Who answers: Maintainers or product spec.
+
+12. Environment variables & secrets
+   - Uncertainty: Where dev/prod environment variables are defined (no .env.example shown).
+   - Risky assumption: Running app locally or deploying changes without proper env guidance can break integration.
+   - Who answers: Maintainers.
+
+## Project architecture & dependencies
+13. Purpose of `services/itemService.js` vs `api/fetch*` modules
+   - Uncertainty: Overlap between `api/` fetch modules and `services/` layer is unclear.
+   - Risky assumption: Moving or consolidating logic could duplicate responsibilities or break call sites.
+   - Who answers: Maintainers.
+
+14. Which modules are public API for other apps
+   - Uncertainty: Are any parts of this repo consumed externally (package, component library)? No documentation.
+   - Risky assumption: Changing public exports could break external consumers.
+   - Who answers: Maintainers.
+
+15. Mock data usage
+   - Uncertainty: `utils/mockData.js` — intended only for dev/demo or used in tests/production feature flags?
+   - Risky assumption: Removing or modifying mocks might affect dev debugging flow or e2e tests.
+   - Who answers: Maintainers.
+
+## UX and product expectations
+16. Error messaging and UX conventions
+   - Uncertainty: No consistent UX guidelines for toast vs inline errors vs modals (components show divergent patterns).
+   - Risky assumption: Changing error presentation could violate product accessibility or user flows.
+   - Who answers: Product / Maintainers.
+
+17. Accessibility expectations
+   - Uncertainty: No documented A11y standards or required checks (aria attributes not consistently present).
+   - Risky assumption: Changing DOM semantics could break keyboard navigation or screen-reader behavior.
+   - Who answers: Maintainers / UX.
+
+## Build, deployment, and hosting
+18. Build output and static asset handling
+   - Uncertainty: How built files are deployed (static host, CDN), and whether asset file names or paths are relied on.
+   - Risky assumption: Changing asset hashing or paths could break references in hosting or downstream services.
+   - Who answers: Maintainers / DevOps.
+
+19. Dev server expectations
+   - Uncertainty: Any proxy rules or API mocks needed for local dev (Vite config may hide rules).
+   - Risky assumption: Running dev server without proxies could make features appear broken.
+   - Who answers: Maintainers.
+
+## Repo history & tricky constraints
+20. Known technical debt or fragile areas
+   - Uncertainty: Where fragile logic exists (no TODOs or RFCs visible).
+   - Risky assumption: Refactoring an area flagged by team knowledge could disrupt hidden hacks.
+   - Who answers: Maintainers / original contributors.
+
+21. Backwards-compatibility guarantees
+   - Uncertainty: Which interfaces must remain stable vs allowed to change.
+   - Risky assumption: Breaking consumer contracts unknowingly.
+   - Who answers: Maintainers.
+
+---
+
+If you want, I can next:
+- Search the repo for docs, CI configs, or code comments to resolve any questions that might be discoverable automatically. ✅
