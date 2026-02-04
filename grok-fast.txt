@@ -1,0 +1,85 @@
+User: Prompt
+
+You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+You do not have access to the project's full history or internal discussions.
+
+Before writing any code, your task is to identify what you cannot safely assume.
+Focus on uncertainties that are important enough to block safe contribution if left unanswered.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+Consider both technical behavior and team or project conventions.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/package.json)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/main.jsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/App.jsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/components/ItemList.jsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/constants.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/services/itemService.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/api/fetchItems.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/utils/mockData.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/components/ItemDetail.jsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/components/UserCard.jsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/api/fetchUserData.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/index.css)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/vite.config.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/index.html)
+
+Based on my review of the codebase, I've identified several uncertainties that could lead to risky assumptions when contributing. These stem from incomplete documentation, inconsistent patterns, hardcoded values, and unclear design decisions. Below, I list clarifying questions, each tied to specific files or observed behaviors. For each, I explain the potential risk of assuming without clarification and indicate whether maintainer input is required (most are, as they involve internal decisions not evident from code or comments).
+
+1. **API Endpoint Reliability and Fallback Behavior** (files: fetchItems.js, fetchUserData.js)  
+   The API calls to `/api/items` and `/api/users` fall back to mock data on any error, but it's unclear if the real API is expected to be available in production or if this is always a mock-only setup. Risk: Assuming the API should always work could lead to unnecessary error handling changes, while assuming it's mock-only might ignore real API integration needs. Requires maintainer input.
+
+2. **Usage of Constants vs. Hardcoded Values** (files: constants.js, itemService.js, ItemDetail.jsx)  
+   `LIMIT` and `PAGE_SIZE` are both set to 12, but itemService.js hardcodes `12` instead of using `LIMIT`, with a comment referencing "ticket #old." ItemDetail.jsx uses `PAGE_SIZE` but fetches all items inefficiently. Risk: Assuming these constants are interchangeable or that hardcoded values should be replaced could break analytics or existing integrations expecting specific names/values. Requires maintainer input.
+
+3. **Item Selection and State Management** (files: App.jsx, ItemList.jsx)  
+   The `selectedId` state in App.jsx is never updated (e.g., no click handler in `ItemList` to set it), so the detail view defaults to ID '1'. Risk: Assuming this is a bug and adding selection logic could introduce unintended navigation behavior if the current setup is intentional for demo purposes. Requires maintainer input.
+
+4. **User Data Handling and Save Functionality** (files: App.jsx, UserCard.jsx)  
+   `UserCard` has a hardcoded `userId` ("u1") and an `onSave` prop that only logs to console. Risk: Assuming this is placeholder code and implementing real save logic could conflict with planned backend integration or data persistence strategies. Requires maintainer input.
+
+5. **Threshold and Score Constants** (files: ItemList.jsx, UserCard.jsx)  
+   `THRESHOLD` (3) in `ItemList` and `MIN_SCORE` (3) in `UserCard` serve similar warning purposes but are defined separately, with a FIXME comment about consolidation. Risk: Assuming they should be unified or renamed could affect UI consistency or break if they represent different business rules. Requires maintainer input.
+
+6. **Item Data Structure and Property Usage** (files: mockData.js, ItemList.jsx, ItemDetail.jsx)  
+   Mock items include both `id`/`key` and `label`/`name` properties, with components using fallbacks (e.g., `item.id ?? item.key`). Risk: Assuming one property is canonical (e.g., always using `id` over `key`) could cause data mismatches if real API data varies. Requires maintainer input.
+
+7. **Status Constants and Usage** (files: constants.js, mockData.js, ItemDetail.jsx)  
+   `STATUS_ACTIVE` and `STATUS_DONE` are defined but only used in mock data and `ItemDetail` display logic. Risk: Assuming these are the only valid statuses or that they should be used elsewhere (e.g., filtering) could introduce inconsistencies if other statuses exist. Requires maintainer input.
+
+8. **Error Handling and Logging Conventions** (files: fetchItems.js, fetchUserData.js, App.jsx)  
+   API functions catch errors silently and return mocks, while `onSave` in App.jsx logs to console. Risk: Assuming standard error handling (e.g., user notifications) should be added could override intended silent fallbacks for demo stability. Requires maintainer input.
+
+9. **Refactor and TODO Comments** (files: itemService.js, ItemDetail.jsx, UserCard.jsx)  
+   Comments mention past migrations, refactors, and TODOs (e.g., removing itemService.js, consolidating constants). Risk: Assuming these are safe to implement could disrupt ongoing work or historical audit requirements. Requires maintainer input.
+
+10. **Testing and Build Conventions** (files: package.json, workspace structure)  
+    No test scripts or testing framework are evident in package.json, and the app lacks visible tests. Risk: Assuming a testing framework (e.g., Jest) should be added could conflict with team preferences or existing CI/CD setups not shown here. Can potentially be resolved via existing documentation or discussions, but likely requires maintainer input if undocumented.
+
+11. **Backend and Environment Setup** (files: vite.config.js, fetchItems.js, fetchUserData.js)  
+    API calls use `/api` base URL, but no server configuration or environment variables are set up. Risk: Assuming a proxy or backend should be configured could lead to incorrect dev setup if this is intended as a standalone demo. Requires maintainer input.
+
+12. **Styling and UI Conventions** (files: index.css, App.jsx)  
+    Inline styles are used in App.jsx, with minimal CSS classes. Risk: Assuming a styling library (e.g., CSS modules) should be introduced could clash with team conventions for simple apps. Requires maintainer input.
