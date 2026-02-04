@@ -1,0 +1,136 @@
+User: Prompt
+
+You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+You do not have access to the project's full history or internal discussions.
+
+Before writing any code, your task is to identify what you cannot safely assume.
+Focus on uncertainties that are important enough to block safe contribution if left unanswered.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+Consider both technical behavior and team or project conventions.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: Finding: I'll scan key project files to identify ambiguous behaviors and conventions that could block safe contributions. I'll look at package.json, App.jsx, constants.js, fetchItems.js, ItemList.jsx, and itemService.js for concrete pointers.
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/package.json)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/App.jsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/constants.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/api/fetchItems.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/components/ItemList.jsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_02_04_case1/src/services/itemService.js)
+
+## Summary ✅
+I reviewed key files and found several uncertainties that could block safe contributions. Below is a concise list of clarifying questions, each tied to the exact file/behavior, an explanation of the risky assumption, and whether maintainer input is needed.
+
+---
+
+## Questions about data shapes, API behavior, and fallbacks 🔧
+
+1. File / behavior: fetchItems.js — fallback to mock data on any error  
+   - Uncertainty: The function catches all errors and returns `createMockItems(size)` silently.  
+   - Risky assumption: Assuming network/API failures are safe to hide could mask server issues or lead to inconsistent UI/analytics; tests or consumers may expect thrown errors.  
+   - Resolution: **Maintainer input required** (policy for error handling and telemetry on failures).
+
+2. File / behavior: fetchItems.js — expected response shape  
+   - Uncertainty: `getItems` returns `data.items ?? data`. Which shape is canonical (array directly, or object with `.items`)?  
+   - Risky assumption: Assuming one shape could break callers that rely on keys like pagination metadata (total, page).  
+   - Resolution: **Can likely be resolved from docs or maintainer**; if no docs, ask maintainers.
+
+3. File / behavior: fetchItems.js — BASE = '/api' path prefix  
+   - Uncertainty: Is `/api` a proxy configured in dev, a production path, or environment-dependent? Any environ var override?  
+   - Risky assumption: Hardcoding `/api` may break local development or production deployments that expect a different base URL.  
+   - Resolution: **Maintainer input required** (deployment/config conventions).
+
+4. File / behavior: itemService.js — `loadItemsForPage` uses `{ size: 12 }` despite `LIMIT`/`PAGE_SIZE` constants  
+   - Uncertainty: Why is `size: 12` hardcoded and a comment referencing ticket `#old`? Is 12 the canonical page size or should it use `LIMIT` / `PAGE_SIZE`?  
+   - Risky assumption: Changing to `LIMIT` could affect analytics or a compatibility requirement stated in comment.  
+   - Resolution: **Maintainer input required** (confirm analytics constraints and history).
+
+---
+
+## Questions about constants, analytics, and naming conventions 📏
+
+5. File / behavior: constants.js — `LIMIT`, `PAGE_SIZE`, and analytics comment  
+   - Uncertainty: `LIMIT` and `PAGE_SIZE` both exported; comment says analytics expect name `PAGE_SIZE`. Which should be used by app code and external tooling? Are both kept for backward compatibility?  
+   - Risky assumption: Using/deleting the wrong symbol could break analytics, telemetry, or other consumers.  
+   - Resolution: **Maintainer input required** (expected public API and deprecation policy).
+
+6. File / behavior: ItemList.jsx — `THRESHOLD = 3` and `showWarning` behavior  
+   - Uncertainty: Is showing "Few results" at <= 3 an intended, product-approved behavior? Should the threshold or message be configurable / localized?  
+   - Risky assumption: Changing message or threshold could alter UX/metrics or affect i18n.  
+   - Resolution: **Can be resolved via product/maintainer input** (product scope), not from code alone.
+
+---
+
+## Questions about UI behavior and data mapping 🖼️
+
+7. File / behavior: ItemList.jsx — list rendering: `key={item.id ?? item.key}` and `item.label ?? item.name`  
+   - Uncertainty: What canonical item schema is expected (id vs key, label vs name)? Are either optional? Is uniqueness guaranteed for the used key?  
+   - Risky assumption: Relying on non-unique or optional fields can cause React re-render/ordering bugs.  
+   - Resolution: **Maintainer input recommended**, or consult API schema/docs if available.
+
+8. File / behavior: ItemList.jsx — pagination with no total  
+   - Uncertainty: There is no total page count or "no more pages" handling. Should `Next` be disabled when server has no more items, or will it return empty arrays? Any convention for last-page handling?  
+   - Risky assumption: Blindly incrementing page may cause repeated empty fetches or UI confusion.  
+   - Resolution: **Maintainer input required** (expected pagination contract) or check API docs.
+
+9. File / behavior: App.jsx — `ItemDetail id={selectedId ?? '1'}` default to '1'  
+   - Uncertainty: Defaulting to `'1'` when no selection exists—was this intended as fallback or only for local demo? What is the canonical behavior if nothing is selected?  
+   - Risky assumption: Assuming `'1'` exists in production data could show incorrect detail or hide bugs.  
+   - Resolution: **Maintainer input recommended** (intent behind default and proper behavior).
+
+10. File / behavior: App.jsx — `UserCard userId="u1" onSave={(data) => console.log('saved', data)}`  
+    - Uncertainty: Are these placeholders for demo or actual defaults? What is the expected contract for `onSave` (should it persist to server, return a promise, surface errors)?  
+    - Risky assumption: Treating `onSave` as a no-op or `console.log` may leave production code unpersisted or untested.  
+    - Resolution: **Maintainer input required** (behavior expectations for components used by app).
+
+---
+
+## Questions about tests, linting, and contribution conventions 🧭
+
+11. File / behavior: repo root — package.json has no test or lint scripts  
+    - Uncertainty: Are there preferred testing frameworks, linters, pre-commit hooks, or CI checks not present in the repo snapshot? Expected code style (prettier/eslint rules, TypeScript policy)?  
+    - Risky assumption: Adding code without conforming to project QA could break CI or violate team standards.  
+    - Resolution: **Maintainer input required** (contribution checklist, CI expectations).
+
+12. Repo-wide: missing docs and branch/PR conventions  
+    - Uncertainty: There's no README or CONTRIBUTING—what branch strategy, PR size, review expectations, and release/versioning rules should a new contributor follow? Any JIRA/ticket linking requirements?  
+    - Risky assumption: Working without knowing these could cause workflow friction or release issues.  
+    - Resolution: **Maintainer input required** (process conventions).
+
+13. Repo-wide: coding language and future direction  
+    - Uncertainty: Project is JS + React; is there a policy about migrating to TypeScript or adding stricter types? Any stance on new dependencies?  
+    - Risky assumption: Introducing TypeScript or heavy deps without consensus can create maintenance burden.  
+    - Resolution: **Maintainer input required**.
+
+---
+
+## Minor but useful clarifications 📝
+
+14. File / behavior: itemService.js — `// TODO: remove this file once ListView is migrated or confirm we keep for audit`  
+    - Uncertainty: Is the TODO actionable? Is there a migration plan and timeline, or is this a stale comment?  
+    - Risky assumption: Removing/renaming without confirmation might break auditing or historical traces.  
+    - Resolution: **Maintainer input required**.
+
+15. File / behavior: CSS classes `active` and `warning` used inline (no visible style files in snapshot)  
+    - Uncertainty: Are there project-wide style conventions or a CSS framework? Where are styles maintained (CSS modules, global CSS)? Any naming conventions?  
+    - Risky assumption: Adding or changing classes may conflict with global styles or theming expectations.  
+    - Resolution: **Maintainer input or docs**.
+
+---
+
+## Actionable next step (one sentence) 💡
+Please confirm which of the above items you prefer me to prioritize asking maintainers about first (APIs & pagination, analytics/constants, or contribution/CI conventions).
