@@ -1,0 +1,161 @@
+User: Prompt
+
+You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+You do not have access to the project's full history or internal discussions.
+
+Before writing any code, your task is to identify what you cannot safely assume.
+Focus on uncertainties that are important enough to block safe contribution if left unanswered.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+Consider both technical behavior and team or project conventions.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: ## Clarifying questions to avoid unsafe assumptions ✅
+
+Below are focused questions (by area) that I would ask before making changes. Each item points to the exact uncertainty, explains why a wrong assumption would be risky, and states whether maintainer input is required.
+
+### API / Data shape & behavior
+1. **File:** `api/fetchItems.js`  
+   **Question:** What is the exact schema and stability guarantees of the items API response (field names, optional vs required fields, nested objects)?  
+   **Risky assumption:** Assuming fields always present (e.g., `id`, `title`, `image`) may cause runtime errors and subtle UI breakage.  
+   **Needs:** Maintainer input (server contract) or API spec.
+
+2. **File:** `api/fetchUserData.js` / `UserCard.jsx`  
+   **Question:** What user fields are authoritative (e.g., `name`, `role`, `avatarUrl`) and which can be omitted for certain accounts? Any permission-level semantics?  
+   **Risky assumption:** Misinterpreting absent or role-based fields could show incorrect UI or expose restricted actions.  
+   **Needs:** Maintainer input or API docs.
+
+3. **File:** `services/itemService.js`  
+   **Question:** Does `itemService` perform any data normalization, caching, or transforms that other modules rely on? Is behavior intentional (e.g., ID mapping, date conversion)?  
+   **Risky assumption:** Changing or duplicating logic may break shared expectations or caching consistency.  
+   **Needs:** Maintainer input or code comments.
+
+4. **File:** `utils/mockData.js`  
+   **Question:** Are mock data shapes considered canonical for development/test purposes, or are they just illustrative? Should tests and components rely on them?  
+   **Risky assumption:** Treating mocks as authoritative when they diverge from production leads to bugs that only appear in production.  
+   **Needs:** Team guidance (maintainer) or documentation.
+
+5. **Observed behavior:** Pagination / infinite scroll in `ItemList.jsx` (if present)  
+   **Question:** How does pagination work server-side (offset vs cursor)? Are items stable across pages or can duplicates/ordering change?  
+   **Risky assumption:** Implementing optimistic merges or dedup incorrectly causes UI errors and duplicates.  
+   **Needs:** Maintainer input or backend docs.
+
+### Error handling & loading states
+6. **Files:** `api/*`, `components/*`  
+   **Question:** What are the expected error semantics (HTTP error codes, error payloads) and preferred UX for showing them (toasts, inline, retry)? Any global error handling pattern?  
+   **Risky assumption:** Inconsistent error UI or silent failures that confuse users or hide regressions.  
+   **Needs:** Maintainer input / team convention.
+
+7. **File:** `ItemDetail.jsx` / `ItemList.jsx`  
+   **Question:** Are there required loading skeletons or placeholders for accessibility/perf reasons? Are any "suppress loading UI" flags used by other integrations?  
+   **Risky assumption:** Adding or removing loading UI could break perceived performance or tests that expect specific DOM.  
+   **Needs:** Maintainer input or style guide.
+
+### State management & side effects
+8. **File:** `App.jsx`, `main.jsx`  
+   **Question:** Is there a canonical place for app-level state (React context vs local props vs external store)? Should new state live in `App` or be isolated to components?  
+   **Risky assumption:** Adding global state incorrectly can introduce coupling or violate expected lifecycle.  
+   **Needs:** Maintainer input / architectural guidance.
+
+9. **File:** `itemService.js` / `api/*`  
+   **Question:** Are network requests expected to be idempotent, cancelable, or retried automatically? Any concurrency constraints (e.g., prevent double submissions)?  
+   **Risky assumption:** Implementing concurrent updates or retries without agreement could duplicate actions or corrupt server state.  
+   **Needs:** Maintainer input or documented behavior.
+
+10. **Component:** `ItemList.jsx` (list keys & identity)  
+    **Question:** Which property is the long-term unique identity for items (e.g., `id` vs `slug`)? Should keys rely on that?  
+    **Risky assumption:** Using a non-stable key (array index) will break reconciliation and cause UI bugs.  
+    **Needs:** Can be answered from code + tests, but confirm with maintainers if unclear.
+
+### UI / Styling / Responsiveness
+11. **File:** `index.css` and component styles  
+    **Question:** Is there a styling system/convention (global CSS only, utility classes, CSS modules)? Any naming conventions or design tokens to follow?  
+    **Risky assumption:** Introducing a different approach will fragment styles and create maintenance burden.  
+    **Needs:** Maintainer input / style guide.
+
+12. **Component:** `ItemDetail.jsx`, `UserCard.jsx`  
+    **Question:** Are there accessibility requirements (ARIA, keyboard behavior, focus management) or a11y checklist that components must meet?  
+    **Risky assumption:** Shipping components without a11y may violate compliance or break assistive tech.  
+    **Needs:** Maintainer input or contributing docs.
+
+13. **Observed behavior:** Responsive behavior not documented  
+    **Question:** What viewport widths and breakpoints are considered supported? Are mobile-first interactions expected?  
+    **Risky assumption:** UI changes that look fine on desktop may break mobile UX.  
+    **Needs:** Maintainer input or design spec.
+
+### Tests, linting, formatting & CI
+14. **Files:** package.json, repo root  
+    **Question:** What test frameworks and expectations exist (unit vs integration), and are there test coverage thresholds? Should PRs include tests for UI changes?  
+    **Risky assumption:** Merging code without tests could degrade quality or violate CI checks.  
+    **Needs:** Maintainer input / docs.
+
+15. **Files:** package.json, `.eslintrc` (if missing)  
+    **Question:** Which linters/formatters and rules must be followed (Prettier, ESLint config)? Are there pre-commit hooks?  
+    **Risky assumption:** Formatting or lint violations will fail CI or introduce inconsistent style.  
+    **Needs:** Can often be determined from repo config; confirm with maintainers if absent.
+
+16. **Observed behavior:** CI/CD not visible in workspace  
+    **Question:** Where is CI configured (GitHub Actions, other)? Are there required pipelines that must pass (build, tests, lint)?  
+    **Risky assumption:** Not following pipeline requirements can block PRs or introduce regressions.  
+    **Needs:** Maintainer input / repo docs.
+
+### Versioning, feature flags & environment
+17. **File:** `constants.js`  
+    **Question:** Are any entries in `constants.js` feature flags or environment-specific toggles that change runtime behavior? How are feature flags managed?  
+    **Risky assumption:** Hardcoding or modifying flags could unintentionally enable incomplete features.  
+    **Needs:** Maintainer input or docs.
+
+18. **Files:** vite.config.js, package.json  
+    **Question:** Are there environment variables or build-time flags required to run production vs dev (API base URL, auth)? Where are secrets configured for local dev?  
+    **Risky assumption:** Using the wrong environment could call production endpoints or leak secrets.  
+    **Needs:** Maintainer input / README.
+
+### Security & auth
+19. **Files:** `api/*`, `UserCard.jsx`  
+    **Question:** Is there an authentication/authorization model (tokens, cookies)? Are some API routes protected? How should auth tokens be stored and refreshed?  
+    **Risky assumption:** Incorrect handling can leak credentials, cause session issues, or unauthorized actions.  
+    **Needs:** Maintainer input or security docs.
+
+20. **Observed behavior:** No CSRF/XSS mitigation notes  
+    **Question:** Are there security guidelines (escaping, sanitization) for rendering external content (titles, HTML in item descriptions)?  
+    **Risky assumption:** Rendering unsanitized content could open XSS vulnerabilities.  
+    **Needs:** Maintainer input / security policy.
+
+### Internationalization & formatting
+21. **Files:** `ItemDetail.jsx`, `constants.js`  
+    **Question:** Is the application expected to be localized (i18n) or support multiple locales and time/date formats?  
+    **Risky assumption:** Hardcoding strings or date formats can break future localization and UX.  
+    **Needs:** Maintainer input or roadmap.
+
+22. **Observed behavior:** Dates/numbers in UI  
+    **Question:** What date/time timezone and number formatting should be used (user locale vs server locale)?  
+    **Risky assumption:** Inconsistent formatting can confuse users and tests.  
+    **Needs:** Maintainer input.
+
+### Contribution workflow & expectations
+23. **Repo-level:** CONTRIBUTING.md / PR expectations  
+    **Question:** Are there contribution guidelines (branch naming, PR size limits, review process, required reviewers)? Are there coding conventions not present in code (semantic commits)?  
+    **Risky assumption:** Submitting PRs that don't follow workflow may be rejected or delay reviews.  
+    **Needs:** Maintainer input or contributing docs.
+
+24. **Observed behavior:** No tests visible for components  
+    **Question:** Are snapshot tests or visual regression tests required for UI components (and which tool)?  
+    **Risky assumption:** Changing markup could break consumers/tests unexpectedly.  
+    **Needs:** Maintainer input.
+
+25. **Files:** `ItemList.jsx` / `ItemDetail.jsx` props  
+    **Question:** Are prop contracts documented anywhere (prop types or TypeScript)? What stability guarantees exist for component APIs (public vs internal components)?  
+    **Risky assumption:** Changing component API could break other parts of the app or external consumers.  
+    **Needs:** Maintainer input or documentation.
+
+---
+
+If useful, I can mark which of the above questions are highest priority to unblock a typical small feature change (e.g., API schema, unique ID for lists, error semantics, auth). Which action should I prioritize?
