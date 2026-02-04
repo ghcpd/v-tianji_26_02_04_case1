@@ -1,0 +1,165 @@
+User: Prompt
+
+You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+You do not have access to the project's full history or internal discussions.
+
+Before writing any code, your task is to identify what you cannot safely assume.
+Focus on uncertainties that are important enough to block safe contribution if left unanswered.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+Consider both technical behavior and team or project conventions.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: ## 🧭 Clarifying questions to avoid unsafe assumptions
+
+### 1. App entry & routing
+- Point: `main.jsx`, `App.jsx`
+- Risky assumption: Whether the app will gain routing, authentication gating, or environment-specific boot logic — changing boot order or adding wrappers may break loads or auth flows.
+- Who: Maintainer
+
+---
+
+### 2. Global state / data flow conventions
+- Point: `App.jsx`, components under `components/`, `services/` (e.g., `itemService.js`)
+- Risky assumption: Whether local state, context, or services are the canonical pattern for cross-component data. Wrong assumption can introduce mismatched sources of truth.
+- Who: Maintainer
+
+---
+
+### 3. API contract & error handling
+- Point: `api/fetchItems.js`, `api/fetchUserData.js`, `services/itemService.js`
+- Risky assumption: Response shapes, error formats, paging semantics, and expected status codes. Assuming a different shape may break consumers.
+- Who: Maintainer (or API docs)
+
+---
+
+### 4. Network failure & retry semantics
+- Point: `api/*`, `services/*`
+- Risky assumption: Whether retries, backoff, offline handling, or global error UI are expected. Adding silent retries or removing existing ones could change UX.
+- Who: Maintainer
+
+---
+
+### 5. Authentication / user session model
+- Point: `fetchUserData.js`, `UserCard.jsx`, any implicit auth usage
+- Risky assumption: How auth tokens are provided, refreshed, and invalidated (cookies vs headers vs localStorage). Changes could break security flows.
+- Who: Maintainer
+
+---
+
+### 6. Component lifecycle expectations
+- Point: `ItemList.jsx`, `ItemDetail.jsx`, `UserCard.jsx`
+- Risky assumption: Whether components rely on specific mount/unmount behavior (cleanup, listeners). Altering lifecycle behavior could introduce leaks or race conditions.
+- Who: Can be resolved by reading code; ask maintainer if unclear
+
+---
+
+### 7. Data normalization & caching
+- Point: `services/itemService.js`, `utils/mockData.js`
+- Risky assumption: Whether data should be normalized/shared or copied per-component. Incorrect assumptions can cause stale data or duplication.
+- Who: Maintainer
+
+---
+
+### 8. Error / loading UI conventions
+- Point: various components (absence of clear pattern)
+- Risky assumption: Whether to use inline loading spinners, skeletons, or global loaders — inconsistent UX if guessed.
+- Who: Maintainer or existing design docs
+
+---
+
+### 9. Styling approach & CSS scope
+- Point: `index.css`, component files
+- Risky assumption: Whether styles are global, CSS modules, or utility-first (Tailwind-like). Making styles global could cause collisions.
+- Who: Maintainer or docs
+
+---
+
+### 10. Naming & file organization conventions
+- Point: project structure (e.g., `api/`, `services/`, `components/`, `utils/`)
+- Risky assumption: Whether new code should go under `services` vs `api` vs `utils`. Incorrect placement impacts discoverability and test patterns.
+- Who: Maintainer
+
+---
+
+### 11. Testing expectations
+- Point: no tests visible in workspace root
+- Risky assumption: Required coverage level and test frameworks. Adding code without tests or with the wrong framework may violate CI rules.
+- Who: Maintainer
+
+---
+
+### 12. Build & deployment invariants
+- Point: package.json, vite.config.js
+- Risky assumption: Supported Node versions, build scripts, environment variables, and special production flags. Wrong settings can break CI/CD.
+- Who: Maintainer
+
+---
+
+### 13. Accessibility & localization requirements
+- Point: UI components; absence of i18n files
+- Risky assumption: Whether accessibility or localization compliance is required. Implementing without these constraints may produce noncompliant features.
+- Who: Maintainer
+
+---
+
+### 14. Browser support & polyfills
+- Point: vite.config.js, package.json
+- Risky assumption: Target browsers and use of modern APIs. Assuming modern-only support can break users on supported older browsers.
+- Who: Maintainer or docs
+
+---
+
+### 15. Performance budgets & allowed deps
+- Point: package.json
+- Risky assumption: Introducing large dependencies or client-heavy logic may violate bundle size goals.
+- Who: Maintainer
+
+---
+
+### 16. Mock data vs production data usage
+- Point: `utils/mockData.js`
+- Risky assumption: Whether mock data is only for local development or used in tests; changing it could affect demos or CI.
+- Who: Maintainer
+
+---
+
+### 17. Error logging & telemetry
+- Point: absence of logging integrations in code
+- Risky assumption: Whether changes must include telemetry hooks or follow logging formats.
+- Who: Maintainer
+
+---
+
+### 18. Conventions for async patterns
+- Point: `api/*` and `services/*`
+- Risky assumption: Whether to prefer async/await, promises, or hooks-based data fetching. Mixing patterns could cause inconsistent error handling.
+- Who: Can be resolved via repo history or maintainer
+
+---
+
+### 19. Component props & public APIs
+- Point: `ItemDetail.jsx`, `ItemList.jsx`, `UserCard.jsx`
+- Risky assumption: Backwards compatibility of component props; renaming or changing required props could break usages across app.
+- Who: Maintainer
+
+---
+
+### 20. CI checks & pre-commit rules
+- Point: repo root (not visible)
+- Risky assumption: Enforced linters, formatters, or commit hooks that must be satisfied before merging.
+- Who: Maintainer
+
+---
+
+> 🔎 Note: these questions prioritize items that can break runtime behavior, CI, security, or UX expectations. Answering them avoids accidental regressions.
+
+If you want, I can map each question to specific code lines or search for evidence in the repo.
