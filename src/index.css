@@ -1,0 +1,13 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+.active {
+  font-weight: bold;
+}
+.warning {
+  color: #c00;
+}
